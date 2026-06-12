@@ -32,7 +32,7 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
     const [groupModal, setGroupModal] = useState(null);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [displayName, setDisplayName] = useState(userName);
-    const [displayAvatar, setDisplayAvatar] = useState(userAvatar || "рџ‘¤");
+    const [displayAvatar, setDisplayAvatar] = useState(userAvatar || "U");
 
     const [placesPage, setPlacesPage] = useState(EMPTY_PAGE);
     const [placesLoading, setPlacesLoading] = useState(!USE_MOCK);
@@ -109,7 +109,7 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
         <div style={{ minHeight: "100vh", background: "var(--bg-app)", fontFamily: "Outfit", color: "var(--text-main)", transition: "background .3s, color .3s" }}>
             <div style={{ padding: "11px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--border-dim)", background: "var(--bg-header)", backdropFilter: "blur(10px)", position: "sticky", top: 0, zIndex: 100 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                    <div style={{ width: 34, height: 34, borderRadius: 10, background: "linear-gradient(135deg,#22c55e,#16a34a)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, boxShadow: "0 4px 14px #22c55e44" }}>рџЋ“</div>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: "linear-gradient(135deg,#22c55e,#16a34a)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "white", boxShadow: "0 4px 14px #22c55e44" }}>US</div>
                     <div>
                         <div style={{ color: "var(--text-main)", fontWeight: 900, fontSize: 14 }}>UniSpace</div>
                         <div style={{ color: "var(--text-dim)", fontSize: 9 }}>Place Booking</div>
@@ -126,10 +126,10 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
                         }}
                         title={theme === "dark" ? "Day Mode" : "Night Mode"}
                     >
-                        {theme === "dark" ? "вЂпёЏ" : "рџЊ™"}
+                        {theme === "dark" ? "D" : "N"}
                     </button>
 
-                    <div title={wsStatus === "connected" ? "Jonli bron kanali ulangan" : "UlanmoqdaвЂ¦"} style={{ display: "flex", alignItems: "center", gap: 7, background: "var(--bg-input)", border: "1px solid var(--border-main)", borderRadius: 9, padding: "5px 10px", height: 34 }}>
+                    <div title={wsStatus === "connected" ? "Jonli bron kanali ulangan" : "Ulanmoqda..."} style={{ display: "flex", alignItems: "center", gap: 7, background: "var(--bg-input)", border: "1px solid var(--border-main)", borderRadius: 9, padding: "5px 10px", height: 34 }}>
                         {wsStatus === "connected" ? <span className="live-feed-dot" /> : <div style={{ width: 7, height: 7, borderRadius: "50%", background: wsClr }} />}
                         <span style={{ color: wsStatus === "connected" ? "var(--text-accent)" : "#64748b", fontSize: 11, fontWeight: 700 }}>Jonli</span>
                     </div>
@@ -157,10 +157,10 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
 
             <div style={{ maxWidth: 940, margin: "0 auto", padding: "18px 14px" }}>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 18 }}>
-                    {[
-                        { label: "Jami", value: allCount, icon: "рџЏў", color: "#3b82f6" },
-                        { label: "Bo'sh", value: Math.max(0, allCount - booked.size), icon: "вњ…", color: "#22c55e" },
-                        { label: "Band", value: booked.size, icon: "рџ”ґ", color: "#ef4444" },
+                    {[ 
+                        { label: "Jami", value: allCount, icon: "#", color: "#3b82f6" },
+                        { label: "Bo'sh", value: Math.max(0, allCount - booked.size), icon: "O", color: "#22c55e" },
+                        { label: "Band", value: booked.size, icon: "X", color: "#ef4444" },
                     ].map((s) => (
                         <div key={s.label} style={{ background: "var(--bg-card)", border: `1px solid ${s.color}22`, borderRadius: 13, padding: "13px 15px", boxShadow: "var(--shadow-main)" }}>
                             <div style={{ fontSize: 17, marginBottom: 4 }}>{s.icon}</div>
@@ -237,7 +237,7 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
 
                     <div style={{ marginTop: 16 }}>
                         <div style={{ color: "var(--text-dim)", fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", marginBottom: 8, textTransform: "uppercase" }}>
-                            {currentZoneData?.label || `Zone ${zone}`} вЂ” barcha joylar
+                            {currentZoneData?.label || `Zone ${zone}`} - barcha joylar
                         </div>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(132px,1fr))", gap: 6 }}>
                             {currentZonePlaces.map((p) => {
@@ -261,12 +261,12 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
                                         }}
                                     >
                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-                                            <span style={{ fontSize: 13 }}>{isB ? "рџ”ґ" : isS ? "рџџЎ" : "рџџў"}</span>
+                                            <span style={{ fontSize: 13, color: isB ? "#ef4444" : isS ? "#f59e0b" : "#22c55e" }}>o</span>
                                             <StatusBadge status={isB ? "booked" : "free"} />
                                         </div>
                                         <div style={{ color: isB ? "var(--text-dim)" : "var(--text-main)", fontWeight: 700, fontSize: 10.5, marginBottom: 2, lineHeight: 1.25 }}>{p.name}</div>
                                         <div style={{ color: "var(--text-dim)", fontSize: 9 }}>
-                                            {p.group} В· {p.capacity}p
+                                            {p.group} - {p.capacity}p
                                         </div>
                                     </div>
                                 );
@@ -290,10 +290,10 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
                                     fontSize: 11,
                                 }}
                             >
-                                в†ђ Previous
+                                Oldingi
                             </button>
                             <div style={{ color: "var(--text-dim)", fontSize: 11 }}>
-                                Page {placesPage.page + 1} / {Math.max(1, placesPage.totalPages)}
+                                Sahifa {placesPage.page + 1} / {Math.max(1, placesPage.totalPages)}
                             </div>
                             <button
                                 onClick={() => loadPlaces(placesPage.page + 1)}
@@ -309,7 +309,7 @@ export function MainApp({ userName, userId, userAvatar, userEmail, onLogout, onP
                                     fontSize: 11,
                                 }}
                             >
-                                Next в†’
+                                Keyingi
                             </button>
                         </div>
                     )}

@@ -3,6 +3,7 @@ import { ADMIN_NAV } from "./adminNav.js";
 import { AdminDashboard } from "./AdminDashboard.jsx";
 import { AdminBookings } from "./AdminBookings.jsx";
 import { AdminUsers } from "./AdminUsers.jsx";
+import { AdminGroups } from "./AdminGroups.jsx";
 import { AdminPlaces } from "./AdminPlaces.jsx";
 import { AdminVideos } from "./AdminVideos.jsx";
 
@@ -26,6 +27,7 @@ export function AdminPanel({ onLogout, theme, toggleTheme }) {
         dashboard: <AdminDashboard />,
         bookings: <AdminBookings />,
         users: <AdminUsers />,
+        groups: <AdminGroups />,
         places: <AdminPlaces />,
         videos: <AdminVideos />,
     };

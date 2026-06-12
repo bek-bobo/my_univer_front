@@ -1,20 +1,22 @@
 import { useEffect, useState } from "react";
 import { GLOBAL_APP_CSS } from "./styles/globalAppStyles.js";
 import { AUTH_CHANGED_EVENT, getAccessToken, getUser, clearAuth } from "./lib/authStorage.js";
+import { isAdmin } from "./lib/roles.js";
 import { AuthPage } from "./components/auth/AuthPage.jsx";
 import { MainApp } from "./pages/MainApp.jsx";
 import { AdminPanel } from "./components/admin/AdminPanel.jsx";
 
 function readSessionFromStorage() {
     try {
-        const u = getUser();
-        if (u && getAccessToken()) {
+        const user = getUser();
+        const token = getAccessToken();
+        if (user && token) {
             return {
-                page: u.role === "admin" ? "admin" : "main",
-                name: u.name,
-                uid: u.userId,
-                avatar: u.avatar || "👤",
-                email: u.email || "",
+                page: isAdmin(user, token) ? "admin" : "main",
+                name: user.name,
+                uid: user.userId,
+                avatar: user.avatar || "👤",
+                email: user.email || "",
             };
         }
     } catch {
@@ -44,14 +46,8 @@ export default function App() {
         localStorage.setItem("theme", newTheme);
     };
 
-    const handleLogin = (role, userName, userId, userEmail) => {
-        setSession({
-            page: role === "admin" ? "admin" : "main",
-            name: userName,
-            uid: userId,
-            avatar: "👤",
-            email: userEmail || "",
-        });
+    const handleLogin = () => {
+        setSession(readSessionFromStorage());
     };
 
     const handleLogout = () => {
@@ -59,7 +55,6 @@ export default function App() {
         setSession({ page: "auth", name: "", uid: null, avatar: "👤", email: "" });
     };
 
-    /** ProfilePage dan yangilangan ma'lumotlarni qabul qiladi */
     const handleProfileUpdate = ({ name: newName, avatar: newAvatar }) => {
         setSession((prev) => ({
             ...prev,
@@ -84,13 +79,7 @@ export default function App() {
                     toggleTheme={toggleTheme}
                 />
             )}
-            {page === "admin" && (
-                <AdminPanel 
-                    onLogout={handleLogout} 
-                    theme={theme} 
-                    toggleTheme={toggleTheme} 
-                />
-            )}
+            {page === "admin" && <AdminPanel onLogout={handleLogout} theme={theme} toggleTheme={toggleTheme} />}
         </div>
     );
 }

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { api } from "../../services/api.js";
 import { setAccessToken, setRefreshToken, setUser } from "../../lib/authStorage.js";
+import { getRoleForUi, getUserRoles } from "../../lib/roles.js";
 import { Field } from "../common/Field.jsx";
 import { Spinner } from "../common/Spinner.jsx";
 
 export function AuthPage({ onLogin }) {
     const [mode, setMode] = useState("login");
-    const [form, setForm] = useState({ name: "", group: "", email: "", password: "" });
+    const [form, setForm] = useState({ name: "", surname: "", email: "", password: "" });
     const [loading, setLoad] = useState(false);
     const [showPw, setShowPw] = useState(false);
     const [error, setError] = useState("");
@@ -39,30 +40,52 @@ export function AuthPage({ onLogin }) {
     };
 
     const submit = async () => {
-        if (!form.email || !form.password) {
+        const email = form.email.trim();
+        if (!email || !form.password) {
             setError("Email va parolni kiriting.");
             return;
         }
-        if (mode === "register" && !form.name) {
-            setError("Ismni kiriting.");
-            return;
+        if (mode === "register") {
+            if (!form.name.trim()) {
+                setError("Ismni kiriting.");
+                return;
+            }
+            if (!form.surname.trim()) {
+                setError("Familiyani kiriting.");
+                return;
+            }
+            if (form.password.length < 6) {
+                setError("Parol kamida 6 ta belgidan iborat bo'lishi kerak.");
+                return;
+            }
         }
         setLoad(true);
         try {
             const data =
                 mode === "login"
-                    ? await api.login(form.email, form.password)
-                    : await api.register(form.name, form.group, form.email, form.password);
-            setAccessToken(data.accessToken || data.token || null);
+                    ? await api.login(email, form.password)
+                    : await api.register({
+                          name: form.name.trim(),
+                          surname: form.surname.trim(),
+                          email,
+                          password: form.password,
+                      });
+            const accessToken = data.accessToken || data.token || null;
+            const roleSource = data.user && typeof data.user === "object" ? { ...data.user, ...data } : data;
+            const normalizedRole = getRoleForUi(roleSource, accessToken, data.role || "student");
+            const normalizedRoles = getUserRoles(roleSource, accessToken);
+
+            setAccessToken(accessToken);
             setRefreshToken(data.refreshToken || null);
             setUser({
-                ...(data.user || {}),
+                ...(data.user && typeof data.user === "object" ? data.user : {}),
                 name: data.name,
-                role: data.role,
+                role: normalizedRole,
+                ...(normalizedRoles.length > 0 ? { roles: normalizedRoles } : {}),
                 userId: data.userId,
-                email: data.email || form.email,
+                email: data.email || email,
             });
-            onLogin(data.role, data.name, data.userId, data.email || form.email);
+            onLogin(normalizedRole, data.name, data.userId, data.email || email);
         } catch (e) {
             setError(e.message);
         } finally {
@@ -238,13 +261,13 @@ export function AuthPage({ onLogin }) {
 
                     <div style={{ padding: "20px 28px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
                         {mode === "register" && (
-                            <Field label="To'liq Ism" icon="👤">
-                                <input className="inp" placeholder="John Doe" value={form.name} onChange={set("name")} />
+                            <Field label="Ism" icon="👤">
+                                <input className="inp" placeholder="Behzod" value={form.name} onChange={set("name")} />
                             </Field>
                         )}
                         {mode === "register" && (
-                            <Field label="Guruh / Fakultet" icon="🏫">
-                                <input className="inp" placeholder="CS-204" value={form.group} onChange={set("group")} />
+                            <Field label="Familiya" icon="🏫">
+                                <input className="inp" placeholder="Yashinov" value={form.surname} onChange={set("surname")} />
                             </Field>
                         )}
                         <Field label="Email" icon="✉️">

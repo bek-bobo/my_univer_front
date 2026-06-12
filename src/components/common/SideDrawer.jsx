@@ -1,29 +1,30 @@
-import { useState, useRef } from "react";
+﻿import { useState, useRef } from "react";
 import { api } from "../../services/api.js";
 import { ZONES } from "../../data/zones.js";
 import { MOCK_GROUP_POSTS } from "../../data/mockData.js";
 import { StatusBadge } from "./StatusBadge.jsx";
 import { Spinner } from "./Spinner.jsx";
+import { MyGroupPanel } from "../group/MyGroupPanel.jsx";
 
-/* ─────────────────────────────────────────────
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
    AVATAR EMOJIS
-───────────────────────────────────────────── */
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 const AVATAR_EMOJIS = [
-    "👤","🧑‍💻","👩‍💻","👨‍🎓","👩‍🎓","🧑‍🎓","👨‍🏫","👩‍🏫",
-    "🦊","🐼","🐨","🦁","🐯","🦋","🐸","🐙",
-    "🚀","⚡","🎯","🎨","🎵","🏆","💎","🌿",
+    "рџ‘¤","рџ§‘вЂЌрџ’»","рџ‘©вЂЌрџ’»","рџ‘ЁвЂЌрџЋ“","рџ‘©вЂЌрџЋ“","рџ§‘вЂЌрџЋ“","рџ‘ЁвЂЌрџЏ«","рџ‘©вЂЌрџЏ«",
+    "рџ¦Љ","рџђј","рџђЁ","рџ¦Ѓ","рџђЇ","рџ¦‹","рџђё","рџђ™",
+    "рџљЂ","вљЎ","рџЋЇ","рџЋЁ","рџЋµ","рџЏ†","рџ’Ћ","рџЊї",
 ];
 
-/* ─────────────────────────────────────────────
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
    ALL GROUPS (from every zone)
-───────────────────────────────────────────── */
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 const ALL_GROUPS = [...new Set(
     Object.values(ZONES).flatMap(z => z.places.map(p => p.group))
 )];
 
-/* ─────────────────────────────────────────────
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
    SHARED INPUT STYLE
-───────────────────────────────────────────── */
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 const inp = {
     width: "100%", padding: "10px 12px 10px 40px",
     borderRadius: 10, border: "1.5px solid var(--border-main)",
@@ -32,9 +33,9 @@ const inp = {
     boxSizing: "border-box", transition: "all .2s",
 };
 
-/* ─────────────────────────────────────────────
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
    TOAST
-───────────────────────────────────────────── */
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 function Toast({ msg }) {
     return (
         <div style={{
@@ -47,15 +48,15 @@ function Toast({ msg }) {
             animation: "slideInRight .3s cubic-bezier(.16,1,.3,1)",
             fontFamily: "Outfit",
         }}>
-            <span style={{ fontSize: 16 }}>✅</span>
+            <span style={{ fontSize: 16 }}>вњ…</span>
             <span style={{ color: "#86efac", fontSize: 13, fontWeight: 700 }}>{msg}</span>
         </div>
     );
 }
 
-/* ─────────────────────────────────────────────
-   ① BRONLAR TAB
-───────────────────────────────────────────── */
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+   в‘  BRONLAR TAB
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 function BronlarTab({ myBrons }) {
     return (
         <div style={{ padding: "0 18px 24px", flex: 1, overflowY: "auto" }}>
@@ -64,7 +65,7 @@ function BronlarTab({ myBrons }) {
             </div>
             {myBrons.length === 0 ? (
                 <div style={{ background: "var(--bg-input)", border: "1px solid var(--border-main)", borderRadius: 14, padding: "40px 20px", textAlign: "center" }}>
-                    <div style={{ fontSize: 40, marginBottom: 10 }}>📭</div>
+                    <div style={{ fontSize: 40, marginBottom: 10 }}>рџ“­</div>
                     <div style={{ color: "var(--text-dim)", fontWeight: 700, fontSize: 14 }}>Hali bron yo'q</div>
                     <div style={{ color: "var(--text-dim)", fontSize: 12, marginTop: 4, opacity: 0.8 }}>Xaritadan joy tanlang</div>
                 </div>
@@ -85,10 +86,10 @@ function BronlarTab({ myBrons }) {
                                     background: `linear-gradient(135deg,${zd.color},${zd.accent})`,
                                     display: "flex", alignItems: "center", justifyContent: "center",
                                     fontSize: 16, flexShrink: 0,
-                                }}>📍</div>
+                                }}>рџ“Ќ</div>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ color: "var(--text-main)", fontWeight: 700, fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</div>
-                                    <div style={{ color: "var(--text-dim)", fontSize: 10, marginTop: 1 }}>{b.group} · {zd.label}</div>
+                                    <div style={{ color: "var(--text-dim)", fontSize: 10, marginTop: 1 }}>{b.group} В· {zd.label}</div>
                                 </div>
                                 <div style={{ textAlign: "right", flexShrink: 0 }}>
                                     <StatusBadge status="active" />
@@ -103,9 +104,9 @@ function BronlarTab({ myBrons }) {
     );
 }
 
-/* ─────────────────────────────────────────────
-   ② PROFIL TAB  
-───────────────────────────────────────────── */
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+   в‘Ў PROFIL TAB  
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast }) {
     const [activeSection, setActiveSection] = useState("general");
     const [name, setName] = useState(userName || "");
@@ -113,7 +114,7 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
     const [oldPw, setOldPw] = useState("");
     const [newPw, setNewPw] = useState("");
     const [confirmPw, setConfirmPw] = useState("");
-    const [avatar, setAvatar] = useState(userAvatar || "👤");
+    const [avatar, setAvatar] = useState(userAvatar || "рџ‘¤");
     const [avatarImg, setAvatarImg] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -165,9 +166,9 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
     };
 
     const sections = [
-        { key: "general", label: "Umumiy", icon: "👤" },
-        { key: "password", label: "Parol", icon: "🔒" },
-        { key: "avatar", label: "Avatar", icon: "🖼️" },
+        { key: "general", label: "Umumiy", icon: "рџ‘¤" },
+        { key: "password", label: "Parol", icon: "рџ”’" },
+        { key: "avatar", label: "Avatar", icon: "рџ–јпёЏ" },
     ];
 
     const pwStrength = (() => {
@@ -197,8 +198,8 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                     {isImg ? <img src={curAv} alt="av" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : curAv}
                 </div>
                 <div>
-                    <div style={{ color: "var(--text-main)", fontWeight: 800, fontSize: 14 }}>{name || "—"}</div>
-                    <div style={{ color: "var(--text-dim)", fontSize: 11, marginTop: 1 }}>{email || "—"}</div>
+                    <div style={{ color: "var(--text-main)", fontWeight: 800, fontSize: 14 }}>{name || "вЂ”"}</div>
+                    <div style={{ color: "var(--text-dim)", fontSize: 11, marginTop: 1 }}>{email || "вЂ”"}</div>
                 </div>
             </div>
 
@@ -224,7 +225,7 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     {[
                         { label: "Username", icon: "@", val: name, set: setName, type: "text", ph: "Ismingiz" },
-                        { label: "Email", icon: "✉️", val: email, set: setEmail, type: "email", ph: "email@gmail.com" },
+                        { label: "Email", icon: "вњ‰пёЏ", val: email, set: setEmail, type: "email", ph: "email@gmail.com" },
                     ].map(f => (
                         <div key={f.label}>
                             <div style={{ fontSize: 10, fontWeight: 700, color: "var(--text-dim)", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.07em" }}>{f.label}</div>
@@ -239,9 +240,9 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                             </div>
                         </div>
                     ))}
-                    {error && <div style={{ color: "#ef4444", fontSize: 12, background: "#ef444411", borderRadius: 8, padding: "8px 12px" }}>⚠️ {error}</div>}
+                    {error && <div style={{ color: "#ef4444", fontSize: 12, background: "#ef444411", borderRadius: 8, padding: "8px 12px" }}>вљ пёЏ {error}</div>}
                     <button onClick={saveGeneral} disabled={loading} style={{ padding: "11px", borderRadius: 11, border: "none", background: loading ? "var(--border-main)" : "linear-gradient(135deg,var(--text-accent),#16a34a)", color: loading ? "var(--text-dim)" : "white", fontFamily: "Outfit", fontWeight: 800, fontSize: 13, cursor: loading ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: loading ? "none" : "0 4px 16px #22c55e33" }}>
-                        {loading ? <><Spinner />Saqlanmoqda…</> : "Saqlash →"}
+                        {loading ? <><Spinner />SaqlanmoqdaвЂ¦</> : "Saqlash в†’"}
                     </button>
                 </div>
             )}
@@ -250,9 +251,9 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
             {activeSection === "password" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     {[
-                        { label: "Joriy parol", icon: "🔓", val: oldPw, set: setOldPw },
-                        { label: "Yangi parol", icon: "🔒", val: newPw, set: setNewPw, showToggle: true },
-                        { label: "Tasdiqlash", icon: "🔑", val: confirmPw, set: setConfirmPw },
+                        { label: "Joriy parol", icon: "рџ”“", val: oldPw, set: setOldPw },
+                        { label: "Yangi parol", icon: "рџ”’", val: newPw, set: setNewPw, showToggle: true },
+                        { label: "Tasdiqlash", icon: "рџ”‘", val: confirmPw, set: setConfirmPw },
                     ].map(f => (
                         <div key={f.label}>
                             <div style={{ fontSize: 10, fontWeight: 700, color: "var(--text-dim)", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.07em" }}>{f.label}</div>
@@ -262,13 +263,13 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                                     type={f.showToggle && showNewPw ? "text" : "password"}
                                     value={f.val}
                                     onChange={e => { f.set(e.target.value); setError(""); }}
-                                    placeholder="••••••••"
+                                    placeholder="вЂўвЂўвЂўвЂўвЂўвЂўвЂўвЂў"
                                     onFocus={e => e.target.style.borderColor = "var(--text-accent)"}
                                     onBlur={e => e.target.style.borderColor = "var(--border-main)"}
                                 />
                                 {f.showToggle && (
                                     <button onClick={() => setShowNewPw(s => !s)} style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", fontSize: 13, padding: 2 }}>
-                                        {showNewPw ? "🙈" : "👁️"}
+                                        {showNewPw ? "рџ™€" : "рџ‘ЃпёЏ"}
                                     </button>
                                 )}
                             </div>
@@ -285,9 +286,9 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                             <div style={{ fontSize: 10, color: pwColors[pwStrength] }}>{pwLabels[pwStrength]}</div>
                         </div>
                     )}
-                    {error && <div style={{ color: "#ef4444", fontSize: 12, background: "#ef444411", borderRadius: 8, padding: "8px 12px" }}>⚠️ {error}</div>}
+                    {error && <div style={{ color: "#ef4444", fontSize: 12, background: "#ef444411", borderRadius: 8, padding: "8px 12px" }}>вљ пёЏ {error}</div>}
                     <button onClick={savePassword} disabled={loading} style={{ padding: "11px", borderRadius: 11, border: "none", background: loading ? "var(--border-main)" : "linear-gradient(135deg,var(--text-accent),#16a34a)", color: loading ? "var(--text-dim)" : "white", fontFamily: "Outfit", fontWeight: 800, fontSize: 13, cursor: loading ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: loading ? "none" : "0 4px 16px #22c55e33" }}>
-                        {loading ? <><Spinner />Tekshirilmoqda…</> : "Parolni yangilash →"}
+                        {loading ? <><Spinner />TekshirilmoqdaвЂ¦</> : "Parolni yangilash в†’"}
                     </button>
                 </div>
             )}
@@ -298,7 +299,7 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                     <button onClick={() => fileRef.current?.click()} style={{ padding: "10px", borderRadius: 10, border: "1.5px dashed var(--border-main)", background: "var(--bg-input)", color: "var(--text-dim)", fontFamily: "Outfit", fontSize: 12, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}
                         onMouseEnter={e => { e.currentTarget.style.borderColor="var(--text-accent)"; e.currentTarget.style.color="var(--text-accent)"; }}
                         onMouseLeave={e => { e.currentTarget.style.borderColor="var(--border-main)"; e.currentTarget.style.color="var(--text-dim)"; }}>
-                        📤 Rasm yuklash (maks 2MB)
+                        рџ“¤ Rasm yuklash (maks 2MB)
                     </button>
                     <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleFile} />
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -316,9 +317,9 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
                             </button>
                         ))}
                     </div>
-                    {error && <div style={{ color: "#ef4444", fontSize: 12, background: "#ef444411", borderRadius: 8, padding: "8px 12px" }}>⚠️ {error}</div>}
+                    {error && <div style={{ color: "#ef4444", fontSize: 12, background: "#ef444411", borderRadius: 8, padding: "8px 12px" }}>вљ пёЏ {error}</div>}
                     <button onClick={saveAvatar} disabled={loading} style={{ padding: "11px", borderRadius: 11, border: "none", background: loading ? "var(--border-main)" : "linear-gradient(135deg,var(--text-accent),#16a34a)", color: loading ? "var(--text-dim)" : "white", fontFamily: "Outfit", fontWeight: 800, fontSize: 13, cursor: loading ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: loading ? "none" : "0 4px 16px #22c55e33" }}>
-                        {loading ? <><Spinner />Saqlanmoqda…</> : "Saqlash →"}
+                        {loading ? <><Spinner />SaqlanmoqdaвЂ¦</> : "Saqlash в†’"}
                     </button>
                 </div>
             )}
@@ -326,9 +327,9 @@ function ProfilTab({ userName, userEmail, userAvatar, onProfileUpdate, showToast
     );
 }
 
-/* ─────────────────────────────────────────────
-   ③ GURUH TAB
-───────────────────────────────────────────── */
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+   в‘ў GURUH TAB
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 function GuruhTab({ showToast }) {
     const [selectedGroup, setSelectedGroup] = useState(null);
     const [localPosts, setLocalPosts] = useState(MOCK_GROUP_POSTS);
@@ -354,7 +355,7 @@ function GuruhTab({ showToast }) {
         await new Promise(r => setTimeout(r, 700)); // fake delay
         const newPost = {
             id: `usr-${Date.now()}`,
-            avatar: "✍️",
+            avatar: "вњЌпёЏ",
             author: "Siz (Owner)",
             ts: new Date().toLocaleString("uz-UZ"),
             text: postText.trim(),
@@ -401,12 +402,12 @@ function GuruhTab({ showToast }) {
                                 onMouseEnter={e => { e.currentTarget.style.borderColor=`${zColor}55`; e.currentTarget.style.background=`${zColor}08`; }}
                                 onMouseLeave={e => { e.currentTarget.style.borderColor=`${zColor}22`; e.currentTarget.style.background="var(--bg-input)"; }}
                             >
-                                <div style={{ width: 38, height: 38, borderRadius: 11, background: `linear-gradient(135deg,${zColor},${zAccent})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>🏪</div>
+                                <div style={{ width: 38, height: 38, borderRadius: 11, background: `linear-gradient(135deg,${zColor},${zAccent})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>рџЏЄ</div>
                                 <div style={{ flex: 1 }}>
                                     <div style={{ color: "var(--text-main)", fontWeight: 700, fontSize: 13 }}>{gname}</div>
                                     <div style={{ color: "var(--text-dim)", fontSize: 10, marginTop: 1 }}>{posts.length} ta post</div>
                                 </div>
-                                <span style={{ color: "var(--text-dim)", fontSize: 16 }}>›</span>
+                                <span style={{ color: "var(--text-dim)", fontSize: 16 }}>вЂє</span>
                             </button>
                         );
                     })}
@@ -428,18 +429,18 @@ function GuruhTab({ showToast }) {
             <div style={{ padding: "0 18px 12px", borderBottom: "1px solid #1e3a2f" }}>
                 <button onClick={() => { setSelectedGroup(null); setShowForm(false); }}
                     style={{ background: "none", border: "none", color: "#3d6b52", cursor: "pointer", fontFamily: "Outfit", fontSize: 12, padding: 0, display: "flex", alignItems: "center", gap: 5, marginBottom: 10 }}>
-                    ‹ Orqaga
+                    вЂ№ Orqaga
                 </button>
                 <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                    <div style={{ width: 42, height: 42, borderRadius: 13, background: `linear-gradient(135deg,${zColor},${zAccent})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0, boxShadow: `0 4px 16px ${zColor}44` }}>🏪</div>
+                    <div style={{ width: 42, height: 42, borderRadius: 13, background: `linear-gradient(135deg,${zColor},${zAccent})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0, boxShadow: `0 4px 16px ${zColor}44` }}>рџЏЄ</div>
                     <div style={{ flex: 1 }}>
                         <div style={{ color: "#e2fef0", fontWeight: 800, fontSize: 14 }}>{selectedGroup}</div>
                         <div style={{ color: "#3d6b52", fontSize: 10, marginTop: 1 }}>{posts.length} ta post</div>
                     </div>
-                    {/* Post qo'shish — API ulanganda faqat owner uchun ko'rsatiladi */}
+                    {/* Post qo'shish вЂ” API ulanganda faqat owner uchun ko'rsatiladi */}
                     <button onClick={() => setShowForm(s => !s)}
                         style={{ padding: "7px 12px", borderRadius: 9, border: "none", background: showForm ? "#1e3a2f" : `linear-gradient(135deg,${zColor},${zAccent})`, color: "white", fontFamily: "Outfit", fontSize: 11, fontWeight: 700, cursor: "pointer", boxShadow: showForm ? "none" : `0 3px 12px ${zColor}44` }}>
-                        {showForm ? "Bekor" : "＋ Post"}
+                        {showForm ? "Bekor" : "пј‹ Post"}
                     </button>
                 </div>
 
@@ -458,18 +459,18 @@ function GuruhTab({ showToast }) {
                         {postImg && (
                             <div style={{ position: "relative" }}>
                                 <img src={postImg} alt="preview" style={{ width: "100%", maxHeight: 120, objectFit: "cover", borderRadius: 9 }} />
-                                <button onClick={() => setPostImg(null)} style={{ position: "absolute", top: 5, right: 5, background: "#00000088", border: "none", borderRadius: 6, color: "white", cursor: "pointer", fontSize: 12, padding: "2px 7px" }}>✕</button>
+                                <button onClick={() => setPostImg(null)} style={{ position: "absolute", top: 5, right: 5, background: "#00000088", border: "none", borderRadius: 6, color: "white", cursor: "pointer", fontSize: 12, padding: "2px 7px" }}>вњ•</button>
                             </div>
                         )}
                         <div style={{ display: "flex", gap: 8 }}>
                             <button onClick={() => imgRef.current?.click()} style={{ flex: 1, padding: "8px", borderRadius: 9, border: "1px dashed var(--border-main)", background: "transparent", color: "var(--text-dim)", fontFamily: "Outfit", fontSize: 11, cursor: "pointer" }}
                                 onMouseEnter={e => { e.currentTarget.style.borderColor="var(--text-accent)"; e.currentTarget.style.color="var(--text-accent)"; }}
                                 onMouseLeave={e => { e.currentTarget.style.borderColor="var(--border-main)"; e.currentTarget.style.color="var(--text-dim)"; }}>
-                                📷 Rasm
+                                рџ“· Rasm
                             </button>
                             <button onClick={submitPost} disabled={posting || (!postText.trim() && !postImg)}
                                 style={{ flex: 2, padding: "8px", borderRadius: 9, border: "none", background: posting ? "var(--border-main)" : `linear-gradient(135deg,${zColor},${zAccent})`, color: posting ? "var(--text-dim)" : "white", fontFamily: "Outfit", fontSize: 12, fontWeight: 700, cursor: posting ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                                {posting ? <><Spinner />Jo'natilyapti…</> : "Joylash →"}
+                                {posting ? <><Spinner />Jo'natilyaptiвЂ¦</> : "Joylash в†’"}
                             </button>
                         </div>
                         <input ref={imgRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleGroupImg} />
@@ -481,7 +482,7 @@ function GuruhTab({ showToast }) {
             <div style={{ padding: "12px 18px 24px", display: "flex", flexDirection: "column", gap: 10 }}>
                 {posts.length === 0 ? (
                     <div style={{ textAlign: "center", padding: "40px 0" }}>
-                        <div style={{ fontSize: 36, marginBottom: 10 }}>📭</div>
+                        <div style={{ fontSize: 36, marginBottom: 10 }}>рџ“­</div>
                         <div style={{ color: "var(--text-dim)", fontSize: 13 }}>Hali post yo'q</div>
                     </div>
                 ) : posts.map(post => (
@@ -511,7 +512,7 @@ function PostCard({ post, zColor }) {
                     <img src={post.media.url} alt="" style={{ width: "100%", maxHeight: 180, objectFit: "cover", display: "block" }} loading="lazy" />
                     {post.media.type === "video" && (
                         <div style={{ position: "absolute", inset: 0, background: "#00000055", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#ffffff22", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>▶</div>
+                            <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#ffffff22", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>в–¶</div>
                         </div>
                     )}
                 </div>
@@ -519,17 +520,17 @@ function PostCard({ post, zColor }) {
             {post.text && <div style={{ padding: "8px 12px 4px", color: "var(--text-main)", fontSize: 12, lineHeight: 1.5 }}>{post.text}</div>}
             <div style={{ display: "flex", gap: 12, padding: "6px 12px 10px", borderTop: "1px solid var(--border-dim)", marginTop: 6 }}>
                 <button onClick={toggle} style={{ display: "flex", alignItems: "center", gap: 5, background: liked ? "#ef444411" : "none", border: liked ? "1px solid #ef444422" : "1px solid transparent", borderRadius: 7, padding: "3px 9px", cursor: "pointer", color: liked ? "#ef4444" : "var(--text-dim)", fontSize: 11, fontFamily: "Outfit", fontWeight: 600, transition: "all .15s" }}>
-                    {liked ? "❤️" : "🤍"} {cnt}
+                    {liked ? "вќ¤пёЏ" : "рџ¤Ќ"} {cnt}
                 </button>
-                <div style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--text-dim)", fontSize: 11 }}>💬 {post.comments}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--text-dim)", fontSize: 11 }}>рџ’¬ {post.comments}</div>
             </div>
         </div>
     );
 }
 
-/* ─────────────────────────────────────────────
+/* в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
    MAIN SIDE DRAWER EXPORT
-───────────────────────────────────────────── */
+в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */
 export function SideDrawer({ isOpen, onClose, myBrons, userName, userEmail, userAvatar, onLogout, onProfileUpdate }) {
     const [activeTab, setActiveTab] = useState("bronlar");
     const [toast, setToast] = useState("");
@@ -540,9 +541,10 @@ export function SideDrawer({ isOpen, onClose, myBrons, userName, userEmail, user
     };
 
     const tabs = [
-        { key: "bronlar", icon: "📋", label: "Bronlar" },
-        { key: "profil",  icon: "👤", label: "Profil" },
-        { key: "guruh",   icon: "🏪", label: "Guruh" },
+        { key: "bronlar", icon: "рџ“‹", label: "Bronlar" },
+        { key: "profil",  icon: "рџ‘¤", label: "Profil" },
+        { key: "my-group", icon: "MG", label: "My Group" },
+        { key: "guruh",   icon: "рџЏЄ", label: "Guruh" },
     ];
 
     return (
@@ -579,7 +581,7 @@ export function SideDrawer({ isOpen, onClose, myBrons, userName, userEmail, user
                     <button onClick={onClose} style={{ background: "var(--bg-input)", border: "none", borderRadius: 9, color: "var(--text-dim)", cursor: "pointer", width: 32, height: 32, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", transition: "all .15s" }}
                         onMouseEnter={e => { e.currentTarget.style.background="#ef444422"; e.currentTarget.style.color="#ef4444"; }}
                         onMouseLeave={e => { e.currentTarget.style.background="var(--bg-input)"; e.currentTarget.style.color="var(--text-dim)"; }}>
-                        ✕
+                        вњ•
                     </button>
                 </div>
 
@@ -618,6 +620,7 @@ export function SideDrawer({ isOpen, onClose, myBrons, userName, userEmail, user
                             showToast={showToast}
                         />
                     )}
+                    {activeTab === "my-group" && <MyGroupPanel showToast={showToast} />}
                     {activeTab === "guruh" && <GuruhTab showToast={showToast} />}
                 </div>
 
@@ -635,10 +638,10 @@ export function SideDrawer({ isOpen, onClose, myBrons, userName, userEmail, user
                         onMouseEnter={e => { e.currentTarget.style.background="#ef444411"; e.currentTarget.style.borderColor="#ef444455"; }}
                         onMouseLeave={e => { e.currentTarget.style.background="transparent"; e.currentTarget.style.borderColor="#ef444433"; }}
                     >
-                        <span>🚪</span> Chiqish (Log Out)
+                        <span>рџљЄ</span> Chiqish (Log Out)
                     </button>
                     <div style={{ textAlign: "center", marginTop: 10, color: "var(--text-dim)", fontSize: 9, fontWeight: 500, letterSpacing: "0.05em" }}>
-                        UniSpace v1.2.0 • Build 2024.04
+                        UniSpace v1.2.0 вЂў Build 2024.04
                     </div>
                 </div>
             </div>
@@ -652,3 +655,6 @@ export function SideDrawer({ isOpen, onClose, myBrons, userName, userEmail, user
         </>
     );
 }
+
+
+

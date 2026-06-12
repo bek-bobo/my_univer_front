@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError, api } from "../../services/api.js";
-import { getUser } from "../../lib/authStorage.js";
+import { getAccessToken, getUser } from "../../lib/authStorage.js";
+import { isAdmin } from "../../lib/roles.js";
 
 const formatVideoError = (error) => {
     if (!(error instanceof ApiError)) return error?.message || "Video amali bajarilmadi.";
@@ -84,7 +85,7 @@ const renderVideoCard = (video, { canManage, busyDeleteId, onDelete }) => (
 
 export function AdminVideos() {
     const user = getUser() || {};
-    const canManage = String(user.role || "").toLowerCase() === "admin";
+    const canManage = isAdmin(user, getAccessToken());
     const fileInputRef = useRef(null);
 
     const [selectedFile, setSelectedFile] = useState(null);

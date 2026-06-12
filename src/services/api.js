@@ -8,6 +8,8 @@ import {
     setRefreshToken,
     setUser,
 } from "../lib/authStorage.js";
+import { getRoleForUi, getUserRoles } from "../lib/roles.js";
+import { MOCK_USERS } from "../data/mockData.js";
 import { ZONES } from "../data/zones.js";
 import { normalizePlacesPage } from "./placeAdapter.js";
 
@@ -68,7 +70,6 @@ const toEnvelope = (payload, response) => {
 };
 
 const statusMessage = (status) => DEFAULT_ERROR_MESSAGES[status] || "Request failed.";
-const normalizeRole = (role) => (typeof role === "string" ? role.toLowerCase() : role);
 const toNumber = (value) => {
     const n = Number(value);
     return Number.isFinite(n) ? n : null;
@@ -167,13 +168,17 @@ const normalizeAuthPayload = (payload, fallbackEmail = "") => {
         sourceUser?.fullName ??
         (fallbackEmail ? fallbackEmail.split("@")[0] : null);
     const email = (payload?.email ?? sourceUser?.email ?? fallbackEmail) || null;
-    const roleCandidate = payload?.role ?? sourceUser?.role ?? (fallbackEmail ? "student" : null);
-    const role = normalizeRole(roleCandidate);
+    const roleSource = {
+        ...(sourceUser ? sourceUser : {}),
+        ...(isObject(payload) ? payload : {}),
+    };
+    const roles = getUserRoles(roleSource, accessToken);
+    const role = getRoleForUi(roleSource, accessToken, fallbackEmail ? "student" : "");
 
-    const hasTopLevelUserData = ["userId", "id", "name", "fullName", "email", "role", "avatar"].some((key) =>
+    const hasTopLevelUserData = ["userId", "id", "name", "fullName", "email", "role", "roles", "authorities", "avatar"].some((key) =>
         hasNonEmptyValue(payload?.[key])
     );
-    const shouldIncludeUser = Boolean(sourceUser) || hasTopLevelUserData;
+    const shouldIncludeUser = Boolean(sourceUser) || hasTopLevelUserData || roles.length > 0;
 
     const normalizedUser = shouldIncludeUser
         ? {
@@ -182,6 +187,7 @@ const normalizeAuthPayload = (payload, fallbackEmail = "") => {
               ...(hasNonEmptyValue(name) ? { name } : {}),
               ...(hasNonEmptyValue(email) ? { email } : {}),
               ...(hasNonEmptyValue(role) ? { role } : {}),
+              ...(roles.length > 0 ? { roles } : {}),
           }
         : null;
 
@@ -189,7 +195,8 @@ const normalizeAuthPayload = (payload, fallbackEmail = "") => {
         accessToken,
         refreshToken,
         token: accessToken, // temporary compatibility for legacy callers
-        role: role || "student",
+        role: role || (fallbackEmail ? "student" : ""),
+        roles,
         name: name || "",
         userId,
         email: email || "",
@@ -253,6 +260,191 @@ const buildPlacePayload = (payload = {}) => {
     return next;
 };
 
+const normalizeUsersPayload = (payload) => {
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload?.data)) return payload.data;
+    if (Array.isArray(payload?.content)) return payload.content;
+    return [];
+};
+
+const trimString = (value) => (typeof value === "string" ? value.trim() : "");
+
+const normalizeRoleValue = (value) => {
+    const role = trimString(value).toUpperCase();
+    if (!role) return "";
+    return role.replace(/^ROLE_/, "");
+};
+
+const parseNameParts = (fullName) => {
+    const clean = trimString(fullName);
+    if (!clean) return { name: "", surname: "" };
+    const [first, ...rest] = clean.split(/\s+/);
+    return {
+        name: first || "",
+        surname: rest.join(" "),
+    };
+};
+
+const mockRoleForUser = (user) => (normalizeRoleValue(user?.role) === "ADMIN" ? "ROLE_ADMIN" : "ROLE_USER");
+
+const toMockMember = (user, membershipRole = "MEMBER") => {
+    const nameParts = parseNameParts(user?.name);
+    return {
+        userId: user?.id,
+        name: nameParts.name,
+        surname: nameParts.surname,
+        email: user?.email || "",
+        role: mockRoleForUser(user),
+        membershipRole,
+        status: "ACTIVE",
+        joinedAt: new Date().toISOString(),
+    };
+};
+
+const mockUsersIndex = new Map(MOCK_USERS.map((user) => [String(user.id), user]));
+
+let mockGroupAutoId = 3;
+let mockGroupsStore = [
+    {
+        id: 1,
+        name: "CS-204",
+        code: "CS204",
+        description: "Computer science students",
+        groupPic: "",
+        leaderId: 1,
+        status: "ACTIVE",
+        createdAt: "2026-01-20T00:00:00Z",
+    },
+    {
+        id: 2,
+        name: "EC-101",
+        code: "EC101",
+        description: "Economics students",
+        groupPic: "",
+        leaderId: 2,
+        status: "ACTIVE",
+        createdAt: "2026-02-04T00:00:00Z",
+    },
+];
+
+let mockGroupMembersStore = {
+    1: [toMockMember(mockUsersIndex.get("1"), "LEADER"), toMockMember(mockUsersIndex.get("4"), "MEMBER")],
+    2: [toMockMember(mockUsersIndex.get("2"), "LEADER"), toMockMember(mockUsersIndex.get("3"), "MEMBER")],
+};
+
+const sanitizeGroupPayload = (payload = {}) => {
+    const next = {};
+    if (hasNonEmptyValue(payload?.name)) next.name = String(payload.name).trim();
+    if (hasNonEmptyValue(payload?.code)) next.code = String(payload.code).trim();
+    if (hasNonEmptyValue(payload?.description)) next.description = String(payload.description).trim();
+    if (hasNonEmptyValue(payload?.groupPic)) next.groupPic = String(payload.groupPic).trim();
+    return next;
+};
+
+const ensureRequiredId = (value, label) => {
+    if (!hasNonEmptyValue(value)) {
+        throw new ApiError({ status: 400, message: `${label} topilmadi.` });
+    }
+    return String(value).trim();
+};
+
+const getMockGroupMembers = (groupId) => mockGroupMembersStore[groupId] || [];
+
+const findMockGroupById = (groupId) =>
+    mockGroupsStore.find((group) => String(group.id) === String(groupId) && normalizeRoleValue(group.status) !== "DELETED");
+
+const buildMockGroupDto = (group) => {
+    const members = getMockGroupMembers(group.id);
+    const leader = members.find((member) => normalizeRoleValue(member.membershipRole) === "LEADER");
+    const leaderUser = leader ? mockUsersIndex.get(String(leader.userId)) : null;
+    return {
+        ...group,
+        leader: leaderUser
+            ? {
+                  id: leaderUser.id,
+                  name: parseNameParts(leaderUser.name).name,
+                  surname: parseNameParts(leaderUser.name).surname,
+                  email: leaderUser.email || "",
+                  role: mockRoleForUser(leaderUser),
+              }
+            : null,
+        memberCount: members.length,
+    };
+};
+
+const listMockGroups = () => mockGroupsStore.filter((group) => normalizeRoleValue(group.status) !== "DELETED").map(buildMockGroupDto);
+
+const getMockGroupOrThrow = (groupId) => {
+    const group = findMockGroupById(groupId);
+    if (!group) throw new ApiError({ status: 404, message: "Group topilmadi." });
+    return group;
+};
+
+const getMockMemberIndex = (members, userId) =>
+    members.findIndex((member) => String(member.userId ?? member.id) === String(userId));
+
+const getCurrentMockUserId = () => {
+    const currentUser = getUser() || {};
+    const rawUserId = currentUser.userId ?? currentUser.id;
+    if (!hasNonEmptyValue(rawUserId)) return "";
+    return String(rawUserId).trim();
+};
+
+const findMockMyGroupContext = (userId) => {
+    const safeUserId = String(userId || "").trim();
+    if (!safeUserId) return null;
+
+    for (const group of mockGroupsStore) {
+        if (normalizeRoleValue(group.status) === "DELETED") continue;
+        const members = getMockGroupMembers(group.id);
+        const member = members.find((item) => String(item.userId ?? item.id) === safeUserId);
+        if (member) {
+            return { group, member, members };
+        }
+    }
+
+    return null;
+};
+
+const getMockMyGroupContextOrThrow = () => {
+    const userId = getCurrentMockUserId();
+    const context = findMockMyGroupContext(userId);
+    if (!context) {
+        throw new ApiError({
+            status: 404,
+            message: "Siz hali hech qanday groupga qo'shilmagansiz.",
+            errorCode: "MY_GROUP_NOT_FOUND",
+        });
+    }
+    return context;
+};
+
+const buildMockMyGroupDto = ({ group, member, members }) => {
+    const leaderMember = members.find((item) => normalizeRoleValue(item.membershipRole) === "LEADER");
+    const leaderUser = leaderMember ? mockUsersIndex.get(String(leaderMember.userId)) : null;
+    const leaderNameParts = parseNameParts(leaderUser?.name || "");
+
+    return {
+        groupId: group.id,
+        name: group.name || "",
+        code: group.code || "",
+        description: group.description || "",
+        groupPic: group.groupPic || "",
+        membershipRole: normalizeRoleValue(member.membershipRole || "MEMBER") || "MEMBER",
+        membershipStatus: normalizeRoleValue(member.status || "ACTIVE") || "ACTIVE",
+        leader: leaderUser
+            ? {
+                  id: leaderUser.id,
+                  name: leaderNameParts.name,
+                  surname: leaderNameParts.surname,
+                  email: leaderUser.email || "",
+              }
+            : null,
+        memberCount: members.length,
+        joinedAt: member.joinedAt || group.createdAt || new Date().toISOString(),
+    };
+};
+
 const persistRefreshedSession = (normalized) => {
     if (!normalized.accessToken || !normalized.refreshToken) {
         throw new ApiError({
@@ -265,9 +457,18 @@ const persistRefreshedSession = (normalized) => {
     setAccessToken(normalized.accessToken);
     setRefreshToken(normalized.refreshToken);
 
+    const currentUser = getUser() || {};
     if (normalized.user) {
-        const currentUser = getUser() || {};
         setUser({ ...currentUser, ...normalized.user });
+        return;
+    }
+
+    const rolePatch = {
+        ...(hasNonEmptyValue(normalized.role) ? { role: normalized.role } : {}),
+        ...(Array.isArray(normalized.roles) && normalized.roles.length > 0 ? { roles: normalized.roles } : {}),
+    };
+    if (Object.keys(rolePatch).length > 0) {
+        setUser({ ...currentUser, ...rolePatch });
     }
 };
 
@@ -435,28 +636,34 @@ export const api = {
         return normalizeAuthPayload(data, email);
     },
 
-    register: async (name, group, email, password) => {
+    register: async (payload) => {
+        const sanitizedPayload = {
+            name: typeof payload?.name === "string" ? payload.name.trim() : "",
+            surname: typeof payload?.surname === "string" ? payload.surname.trim() : "",
+            email: typeof payload?.email === "string" ? payload.email.trim() : "",
+            password: typeof payload?.password === "string" ? payload.password : "",
+        };
+
         if (USE_MOCK) {
             await delay(900);
             const mockPayload = {
                 accessToken: "mock-access-" + Date.now(),
                 refreshToken: "mock-refresh-" + Date.now(),
-                role: "student",
-                name,
+                name: sanitizedPayload.name,
                 userId: Date.now(),
-                email,
+                email: sanitizedPayload.email,
             };
-            return normalizeAuthPayload(createMockEnvelope(mockPayload).data, email);
+            return normalizeAuthPayload(createMockEnvelope(mockPayload).data, sanitizedPayload.email);
         }
 
-        const data = await requestData("/auth/register", {
+        const data = await requestData(buildBackendUrl("/auth/register"), {
             method: "POST",
             skipAuth: true,
             skipAuthRefresh: true,
             retryOnUnauthorized: false,
-            body: { fullName: name, groupName: group, email, password },
+            body: sanitizedPayload,
         });
-        return normalizeAuthPayload(data, email);
+        return normalizeAuthPayload(data, sanitizedPayload.email);
     },
 
     sendOtp: async (email) => {
@@ -570,6 +777,372 @@ export const api = {
     },
 
     refreshToken: async () => waitForRefresh(),
+
+    getUsers: async () => {
+        if (USE_MOCK) {
+            await delay(180);
+            return MOCK_USERS.map((user) => {
+                const nameParts = parseNameParts(user.name);
+                return {
+                    id: user.id,
+                    name: nameParts.name,
+                    surname: nameParts.surname,
+                    email: user.email,
+                    role: mockRoleForUser(user),
+                    status: "ACTIVE",
+                };
+            });
+        }
+
+        const payload = await requestData(buildBackendUrl("/users"));
+        return normalizeUsersPayload(payload);
+    },
+
+    getGroups: async () => {
+        if (USE_MOCK) {
+            await delay(220);
+            return listMockGroups();
+        }
+
+        return requestData("/v1/groups");
+    },
+
+    getGroupById: async (groupId) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+
+        if (USE_MOCK) {
+            await delay(180);
+            return buildMockGroupDto(getMockGroupOrThrow(safeGroupId));
+        }
+
+        return requestData(`/v1/groups/${encodeURIComponent(safeGroupId)}`);
+    },
+
+    createGroup: async (payload) => {
+        const sanitizedPayload = sanitizeGroupPayload(payload);
+        if (!sanitizedPayload.name) {
+            throw new ApiError({ status: 400, message: "Group nomi majburiy." });
+        }
+
+        if (USE_MOCK) {
+            await delay(260);
+            const nextId = mockGroupAutoId++;
+            const nextGroup = {
+                id: nextId,
+                name: sanitizedPayload.name,
+                code: sanitizedPayload.code || "",
+                description: sanitizedPayload.description || "",
+                groupPic: sanitizedPayload.groupPic || "",
+                leaderId: null,
+                status: "ACTIVE",
+                createdAt: new Date().toISOString(),
+            };
+            mockGroupsStore = [nextGroup, ...mockGroupsStore];
+            mockGroupMembersStore = {
+                ...mockGroupMembersStore,
+                [nextId]: [],
+            };
+            return buildMockGroupDto(nextGroup);
+        }
+
+        return requestData("/v1/groups", {
+            method: "POST",
+            body: sanitizedPayload,
+        });
+    },
+
+    updateGroup: async (groupId, payload) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+        const sanitizedPayload = sanitizeGroupPayload(payload);
+        if (!sanitizedPayload.name) {
+            throw new ApiError({ status: 400, message: "Group nomi majburiy." });
+        }
+
+        if (USE_MOCK) {
+            await delay(240);
+            const group = getMockGroupOrThrow(safeGroupId);
+            Object.assign(group, sanitizedPayload);
+            return buildMockGroupDto(group);
+        }
+
+        return requestData(`/v1/groups/${encodeURIComponent(safeGroupId)}`, {
+            method: "PUT",
+            body: sanitizedPayload,
+        });
+    },
+
+    deleteGroup: async (groupId) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+
+        if (USE_MOCK) {
+            await delay(220);
+            const group = getMockGroupOrThrow(safeGroupId);
+            group.status = "DELETED";
+            return { success: true };
+        }
+
+        return request(`/v1/groups/${encodeURIComponent(safeGroupId)}`, {
+            method: "DELETE",
+        });
+    },
+
+    assignGroupLeader: async (groupId, userId) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+        const safeUserId = ensureRequiredId(userId, "User ID");
+
+        if (USE_MOCK) {
+            await delay(240);
+            const group = getMockGroupOrThrow(safeGroupId);
+            const targetUser = mockUsersIndex.get(String(safeUserId));
+            if (!targetUser) {
+                throw new ApiError({ status: 404, message: "User topilmadi." });
+            }
+            if (normalizeRoleValue(mockRoleForUser(targetUser)) !== "USER") {
+                throw new ApiError({ status: 409, message: "Faqat USER role dagi foydalanuvchi leader bo'la oladi." });
+            }
+
+            const members = [...getMockGroupMembers(group.id)];
+            const oldLeaderIndex = members.findIndex((member) => normalizeRoleValue(member.membershipRole) === "LEADER");
+            if (oldLeaderIndex >= 0) {
+                members[oldLeaderIndex] = {
+                    ...members[oldLeaderIndex],
+                    membershipRole: "MEMBER",
+                };
+            }
+
+            const currentMemberIndex = getMockMemberIndex(members, safeUserId);
+            if (currentMemberIndex >= 0) {
+                members[currentMemberIndex] = {
+                    ...members[currentMemberIndex],
+                    membershipRole: "LEADER",
+                };
+            } else {
+                members.push(toMockMember(targetUser, "LEADER"));
+            }
+
+            mockGroupMembersStore = {
+                ...mockGroupMembersStore,
+                [group.id]: members,
+            };
+            group.leaderId = Number(safeUserId);
+            return buildMockGroupDto(group);
+        }
+
+        return requestData(`/v1/groups/${encodeURIComponent(safeGroupId)}/leader/${encodeURIComponent(safeUserId)}`, {
+            method: "PUT",
+        });
+    },
+
+    getGroupMembers: async (groupId) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+
+        if (USE_MOCK) {
+            await delay(220);
+            getMockGroupOrThrow(safeGroupId);
+            return getMockGroupMembers(Number(safeGroupId));
+        }
+
+        return requestData(`/v1/groups/${encodeURIComponent(safeGroupId)}/members`);
+    },
+
+    removeGroupMember: async (groupId, userId) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+        const safeUserId = ensureRequiredId(userId, "User ID");
+
+        if (USE_MOCK) {
+            await delay(240);
+            const group = getMockGroupOrThrow(safeGroupId);
+            const members = [...getMockGroupMembers(group.id)];
+            const index = getMockMemberIndex(members, safeUserId);
+            if (index < 0) {
+                throw new ApiError({ status: 404, message: "Member topilmadi." });
+            }
+
+            const member = members[index];
+            if (normalizeRoleValue(member.membershipRole) === "LEADER") {
+                throw new ApiError({ status: 409, message: "Leaderni avval almashtiring." });
+            }
+
+            members.splice(index, 1);
+            mockGroupMembersStore = {
+                ...mockGroupMembersStore,
+                [group.id]: members,
+            };
+            return { success: true };
+        }
+
+        return request(`/v1/groups/${encodeURIComponent(safeGroupId)}/members/${encodeURIComponent(safeUserId)}`, {
+            method: "DELETE",
+        });
+    },
+
+    generateGroupInviteCode: async (groupId, { expiresInDays = 7 } = {}) => {
+        const safeGroupId = ensureRequiredId(groupId, "Group ID");
+        const days = Number(expiresInDays);
+        const safeExpiresInDays = Number.isFinite(days) && days > 0 ? Math.floor(days) : 7;
+
+        if (USE_MOCK) {
+            await delay(220);
+            const group = getMockGroupOrThrow(safeGroupId);
+            const inviteCode = `${(group.code || group.name || `GROUP-${group.id}`).replace(/\s+/g, "").toUpperCase()}-${Math.random()
+                .toString(36)
+                .slice(2, 8)
+                .toUpperCase()}`;
+            const expiresAt = new Date(Date.now() + safeExpiresInDays * 24 * 60 * 60 * 1000).toISOString();
+            return {
+                groupId: group.id,
+                inviteCode,
+                expiresAt,
+            };
+        }
+
+        return requestData(`/v1/groups/${encodeURIComponent(safeGroupId)}/invite-code`, {
+            method: "POST",
+            body: { expiresInDays: safeExpiresInDays },
+        });
+    },
+
+    joinGroupByInviteCode: async (inviteCode) => {
+        const safeInviteCode = trimString(inviteCode).toUpperCase();
+        if (!safeInviteCode) {
+            throw new ApiError({ status: 400, message: "Invite code kiriting." });
+        }
+
+        if (USE_MOCK) {
+            await delay(220);
+
+            if (safeInviteCode.includes("EXPIRED")) {
+                throw new ApiError({
+                    status: 410,
+                    message: "Invite code muddati tugagan.",
+                    errorCode: "INVITE_CODE_EXPIRED",
+                });
+            }
+
+            const targetCode = safeInviteCode.split("-")[0] || safeInviteCode;
+            const targetGroup = mockGroupsStore.find(
+                (group) =>
+                    normalizeRoleValue(group.status) !== "DELETED" &&
+                    (trimString(group.code).toUpperCase() === targetCode || trimString(group.name).toUpperCase() === targetCode)
+            );
+
+            if (!targetGroup) {
+                throw new ApiError({
+                    status: 404,
+                    message: "Invite code noto'g'ri.",
+                    errorCode: "INVITE_CODE_INVALID",
+                });
+            }
+
+            const currentUser = getUser() || {};
+            const currentUserId = getCurrentMockUserId();
+            if (!currentUserId) {
+                throw new ApiError({ status: 401, message: "Sessiya tugagan. Qayta kiring." });
+            }
+
+            const currentRoles = getUserRoles(currentUser, getAccessToken());
+            if (currentRoles.includes("ADMIN")) {
+                throw new ApiError({
+                    status: 403,
+                    message: "Siz bu groupga qo'shila olmaysiz.",
+                });
+            }
+
+            const existingMembership = findMockMyGroupContext(currentUserId);
+            if (existingMembership) {
+                if (String(existingMembership.group.id) === String(targetGroup.id)) {
+                    throw new ApiError({
+                        status: 409,
+                        message: "Siz allaqachon shu groupdasiz.",
+                        errorCode: "GROUP_MEMBER_ALREADY_EXISTS",
+                    });
+                }
+                throw new ApiError({
+                    status: 409,
+                    message: "Siz allaqachon boshqa groupdasiz.",
+                    errorCode: "USER_ALREADY_IN_GROUP",
+                });
+            }
+
+            const nameSource = currentUser.name || currentUser.fullName || currentUser.email || `User ${currentUserId}`;
+            const nameParts = parseNameParts(nameSource);
+            const normalizedUserId = toNumber(currentUserId) ?? currentUserId;
+            const newMember = {
+                userId: normalizedUserId,
+                name: nameParts.name || "User",
+                surname: nameParts.surname,
+                email: trimString(currentUser.email),
+                role: "ROLE_USER",
+                membershipRole: "MEMBER",
+                status: "ACTIVE",
+                joinedAt: new Date().toISOString(),
+            };
+
+            mockGroupMembersStore = {
+                ...mockGroupMembersStore,
+                [targetGroup.id]: [...getMockGroupMembers(targetGroup.id), newMember],
+            };
+
+            return buildMockGroupDto(targetGroup);
+        }
+
+        return requestData("/v1/groups/join", {
+            method: "POST",
+            body: { inviteCode: safeInviteCode },
+        });
+    },
+
+    getMyGroup: async () => {
+        if (USE_MOCK) {
+            await delay(220);
+            return buildMockMyGroupDto(getMockMyGroupContextOrThrow());
+        }
+
+        return requestData("/v1/my-group");
+    },
+
+    getMyGroupMembers: async () => {
+        if (USE_MOCK) {
+            await delay(220);
+            const context = getMockMyGroupContextOrThrow();
+            if (normalizeRoleValue(context.member.membershipRole) !== "LEADER") {
+                throw new ApiError({ status: 403, message: "Sizda bu amal uchun ruxsat yo'q." });
+            }
+            return context.members;
+        }
+
+        return requestData("/v1/my-group/members");
+    },
+
+    generateMyGroupInviteCode: async ({ expiresInDays = 7 } = {}) => {
+        const days = Number(expiresInDays);
+        const safeExpiresInDays = Number.isFinite(days) && days > 0 ? Math.floor(days) : 7;
+
+        if (USE_MOCK) {
+            await delay(220);
+            const context = getMockMyGroupContextOrThrow();
+            if (normalizeRoleValue(context.member.membershipRole) !== "LEADER") {
+                throw new ApiError({ status: 403, message: "Sizda bu amal uchun ruxsat yo'q." });
+            }
+
+            const inviteCode = `${(context.group.code || context.group.name || `GROUP-${context.group.id}`)
+                .replace(/\s+/g, "")
+                .toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+            const expiresAt = new Date(Date.now() + safeExpiresInDays * 24 * 60 * 60 * 1000).toISOString();
+
+            return {
+                groupId: context.group.id,
+                groupName: context.group.name || "",
+                inviteCode,
+                expiresAt,
+            };
+        }
+
+        return requestData("/v1/my-group/invite-code", {
+            method: "POST",
+            body: { expiresInDays: safeExpiresInDays },
+        });
+    },
 
     getPlaces: async ({ page = 0, size = 20 } = {}) => {
         if (USE_MOCK) {
